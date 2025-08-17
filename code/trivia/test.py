@@ -17,7 +17,7 @@ def run_generation(question, results_dict):
         first_token_time = None
         ttft = None
         full_response = ""
-        options = {"stop": ["\n", "\n\n", ".\"", "!\"", "?\""]}
+        options = {"stop": ["\n", "\n\n", ".\"", "!\"", "?\"", "\".", "\"!", "\"?"]}
         
         # ollama.chat을 stream=True로 호출하여 응답을 스트리밍
         stream = ollama.chat(
@@ -104,7 +104,6 @@ def monitor_tegrastats_during_response(question):
                         parts= line.split()
                         vdd_in_index = parts.index("VDD_IN")
                         power_value = parts[vdd_in_index +1].split('mW')[0]
-                        print("power_str", power_value)
                         power_consumptions_mW.append(float(power_value))
                     except (ValueError, IndexError):
                         pass
@@ -120,9 +119,7 @@ def monitor_tegrastats_during_response(question):
         gen_thread.join()
 
         # 마지막 불안정한 값 제거
-        print("power_consumptions_mW: ", power_consumptions_mW)
         if power_consumptions_mW: del power_consumptions_mW[-1]
-        print("power_consumptions_mW: ", power_consumptions_mW)
         if gpu_utilizations: del gpu_utilizations[-1]
         if ram_usages: del ram_usages[-1]
         
