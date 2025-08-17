@@ -17,11 +17,13 @@ def run_generation(question, results_dict):
         first_token_time = None
         ttft = None
         full_response = ""
+        options = {"stop": ["\n", "\n\n", ".\"", "!\"", "?\""]}
         
         # ollama.chat을 stream=True로 호출하여 응답을 스트리밍
         stream = ollama.chat(
             model='phi3.5',
             messages=[{'role': 'user', 'content': question}],
+            options = options,
             stream=True
         )
 
@@ -53,7 +55,7 @@ def monitor_tegrastats_during_response(question):
         process = subprocess.Popen(['tegrastats'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
         gpu_utilizations = []
-        power_consumptions_W = [] # 측정된 전력을 와트(W) 단위로 저장
+        power_consumptions_mW = [] # 측정된 전력을 와트(W) 단위로 저장
         ram_usages = []
         is_sampling = False
 
@@ -99,8 +101,11 @@ def monitor_tegrastats_during_response(question):
                 # 전력 소비량 추출 (단위: W)
                 if "VDD_IN" in line:
                     try:
-                        power_str = line.split("VDD_IN ")[1].split("/")[0]
-                        power_consumptions_W.append(float(power_str) / 1000) # mW to W
+                        parts= line.split()
+                        vdd_in_index = parts.index("VDD_IN")
+                        power_value = parts[vdd_in_index +1].split('mW')[0]
+                        print("power_str", power_value)
+                        power_consumptions_mW.append(float(power_value))
                     except (ValueError, IndexError):
                         pass
 
@@ -115,13 +120,15 @@ def monitor_tegrastats_during_response(question):
         gen_thread.join()
 
         # 마지막 불안정한 값 제거
-        if power_consumptions_W: del power_consumptions_W[-1]
+        print("power_consumptions_mW: ", power_consumptions_mW)
+        if power_consumptions_mW: del power_consumptions_mW[-1]
+        print("power_consumptions_mW: ", power_consumptions_mW)
         if gpu_utilizations: del gpu_utilizations[-1]
         if ram_usages: del ram_usages[-1]
         
         # 평균값 계산
         avg_gpu_utilization = sum(gpu_utilizations) / len(gpu_utilizations) if gpu_utilizations else 0
-        avg_power_consumption_W = sum(power_consumptions_W) / len(power_consumptions_W) if power_consumptions_W else 0
+        avg_power_consumption_mW = sum(power_consumptions_mW) / len(power_consumptions_mW) if power_consumptions_mW else 0
         avg_ram_usage = sum(ram_usages) / len(ram_usages) if ram_usages else 0
 
         # 새 지표 추출
@@ -130,9 +137,9 @@ def monitor_tegrastats_during_response(question):
         response_token_sum = len(response.split())
 
         # 총에너지 소비량(mWh) 및 토큰당 에너지 소비량(J/token) 계산
-        duration_s = len(power_consumptions_W) * 0.1 # 측정 간격을 0.1초로 가정
-        total_energy_J = avg_power_consumption_W * duration_s
-        total_energy_mWh = total_energy_J / 3.6 # Joules를 mWh로 변환
+        duration_s = len(power_consumptions_mW) * 0.1 # 측정 간격을 0.1초로 가정
+        total_energy_mWh = (avg_power_consumption_mW * duration_s) / 3600.0 if duration_s > 0 else 0
+        total_energy_J = total_energy_mWh * 3.6
         energy_per_token_J = total_energy_J / response_token_sum if response_token_sum > 0 else 0
 
         return response, avg_gpu_utilization, total_energy_mWh, avg_ram_usage, ttft, energy_per_token_J
