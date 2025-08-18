@@ -17,13 +17,14 @@ def run_generation(question, results_dict):
         first_token_time = None
         ttft = None
         full_response = ""
-        options = {"stop": ["\n", "\n\n", ".\"", "!\"", "?\"", "\".", "\"!", "\"?"]}
+        options = {"stop": ["\n\n", ".\"", "!\"", "?\"", "\".", "\"!", "\"?"]}
         
         # ollama.chat을 stream=True로 호출하여 응답을 스트리밍
         stream = ollama.chat(
-            model='deepseek-r1:8b',
+            model='deepseek-r1:7b',
             messages=[{'role': 'user', 'content': question}],
             options = options,
+            think = False,
             stream=True
         )
 
