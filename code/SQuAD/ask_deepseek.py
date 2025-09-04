@@ -176,7 +176,7 @@ def extractDataFromResponse(response, question, reference_answer, latency, total
 
 def askQuestions():
     df = readQuestions()
-    for index, row in df.iterrows():
+    for index, row in df.head(200).iterrows():
         print(f"Processing question index: {index}")
         question = row['question']
         reference_answer = row['answer']
